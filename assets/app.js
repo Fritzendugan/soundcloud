@@ -116,6 +116,35 @@
   });
   audio.addEventListener('loadedmetadata', updateSeek);
 
+  // The native waveform and the video are alternate ways to hear the track.
+  // Keep the iframe and description link usable even if the API is blocked.
+  const frames = $$('iframe.track-video');
+  if (frames.length) {
+    window.onYouTubeIframeAPIReady = () => {
+      const players = frames.map(frame => new YT.Player(frame, {
+        host: 'https://www.youtube-nocookie.com',
+        events: {
+          onStateChange({data, target}) {
+            if (data !== YT.PlayerState.PLAYING) return;
+            audio.pause();
+            pauseOthers(target);
+          }
+        }
+      }));
+      function pauseOthers(active) {
+        for (const player of players) {
+          if (player !== active && player.getPlayerState?.() === YT.PlayerState.PLAYING) {
+            player.pauseVideo();
+          }
+        }
+      }
+      audio.addEventListener('play', () => pauseOthers());
+    };
+    const api = document.createElement('script');
+    api.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(api);
+  }
+
   const pbToggle = $('#pb-toggle');
   if (pbToggle) pbToggle.addEventListener('click', toggle);
   const bigPlay = $('#big-play');
