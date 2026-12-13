@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/style.css">
 
 </head>
-<body data-account="" data-root="">
+<body data-account="" data-root="" data-page-track="">
 <header class="site-head"><div class="wrap">
   <a class="brand" href="./">Fritzendugan <span>&amp; Sw/aD</span></a>
   <nav class="site-nav">
@@ -133,15 +133,14 @@
 
 <div class="player-bar" id="player-bar">
   <div class="inner">
-    <img class="pb-art" id="pb-art" alt="">
-    <div class="pb-meta"><a class="pb-title" id="pb-title" href="#"></a><div class="pb-artist" id="pb-artist"></div></div>
+    <button class="pb-art-btn" id="pb-art-btn" aria-label="Play or pause"><img class="pb-art" id="pb-art" alt=""></button>
+    <div class="pb-meta"><a class="pb-title" id="pb-title" href="#">Pick a track</a><div class="pb-artist" id="pb-artist">Fritzendugan &amp; Sw/aD</div></div>
     <button class="pb-btn" id="pb-toggle" aria-label="Play or pause"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
     <div class="pb-seek">
       <input id="pb-seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
     </div>
     <div class="pb-time" id="pb-time">0:00 / 0:00</div>
     <input class="pb-vol" id="pb-vol" type="range" min="0" max="100" value="85" aria-label="Volume">
-    <button class="pb-close" id="pb-close" aria-label="Close player">×</button>
   </div>
   <audio id="audio" preload="metadata"></audio>
 </div>

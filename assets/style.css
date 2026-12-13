@@ -110,13 +110,15 @@ p{line-height:1.65}
 .no-js .wave-wrap,.no-js .transport,.no-js .player-bar{display:none}
 .no-js .wave-panel{padding:18px 22px}
 
-/* player bar */
+/* player bar — always visible, no hide control */
 .player-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(20,16,14,.94);
-  backdrop-filter:blur(18px);border-top:1px solid var(--line);transform:translateY(110%);
-  transition:transform .24s ease}
-.player-bar.show{transform:none}
+  backdrop-filter:blur(18px);border-top:1px solid var(--line)}
 .player-bar .inner{max-width:1120px;margin:0 auto;padding:10px 28px;display:flex;align-items:center;gap:16px}
-.pb-art{width:46px;height:46px;border-radius:5px;object-fit:cover;background:var(--panel-2);flex:none}
+.pb-art-btn{padding:0;border:0;background:none;flex:none;border-radius:6px;overflow:hidden;cursor:pointer;
+  display:block;line-height:0}
+.pb-art-btn:hover .pb-art,.pb-art-btn:focus-visible .pb-art{opacity:.82}
+.pb-art{width:46px;height:46px;border-radius:5px;object-fit:cover;background:var(--panel-2);flex:none;
+  transition:opacity .15s ease}
 .pb-meta{min-width:150px;max-width:260px}
 .pb-title{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pb-artist{font-size:11.5px;color:var(--muted);margin-top:2px}
@@ -131,7 +133,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;heigh
   background:var(--text);border:0}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--text);border:0}
 input.pb-vol{width:80px;flex:none}
-.pb-close{color:var(--muted);font-size:20px;line-height:1;flex:none;margin-left:6px}
 
 /* track page */
 .track-page{padding-bottom:60px}
@@ -184,6 +185,15 @@ input.pb-vol{width:80px;flex:none}
 .c-author b{color:var(--text);font-weight:500}
 .c-body{font-size:14.5px;line-height:1.6;margin-top:6px;white-space:pre-wrap}
 .c-when{font-size:11.5px;color:var(--muted);margin-top:6px}
+.comment.seekable{cursor:pointer}
+.comment.hot{background:rgba(234,164,95,.06)}
+.marker.hot{background:var(--accent);width:3px}
+.wave-tip{position:absolute;bottom:calc(100% + 10px);left:0;transform:translateX(-50%);
+  z-index:6;width:max-content;max-width:min(320px,80vw);padding:8px 10px;border-radius:8px;
+  background:#1b1613;border:1px solid rgba(234,164,95,.4);box-shadow:0 10px 30px rgba(0,0,0,.45);
+  display:none;pointer-events:none;font-size:12px;line-height:1.45}
+.wave-tip .t{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.wave-tip .b{color:var(--text);white-space:normal;overflow-wrap:anywhere}
 
 /* playlist page */
 .pl-head{display:flex;gap:30px;align-items:flex-start;padding:34px 0 8px}
@@ -223,28 +233,27 @@ input.pb-vol{width:80px;flex:none}
   .transport .btn{flex:none}
 
   /* Keep the timeline independent of the length of the current title. */
-  .player-bar .inner{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;
-    grid-template-areas:"art meta toggle close" "seek seek time time";
+  .player-bar .inner{display:grid;grid-template-columns:44px minmax(0,1fr) auto;
+    grid-template-areas:"art meta toggle" "seek seek time";
     gap:0 10px;padding:10px 14px env(safe-area-inset-bottom,0px)}
-  .pb-art{grid-area:art;width:44px;height:44px}
+  .pb-art-btn{grid-area:art}
+  .pb-art{width:44px;height:44px}
   .pb-meta{grid-area:meta;min-width:0;max-width:none}
   .pb-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
     white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-weight:500}
   .pb-btn{grid-area:toggle}
-  .pb-close{grid-area:close;justify-self:end}
   .pb-seek{grid-area:seek;min-width:0}
   .pb-time{grid-area:time;white-space:nowrap}
   .pb-vol{display:none}
   .site-foot{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
-  html:has(.player-bar.show){scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  html{scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
 }
 @media(max-width:350px){
   .site-head .wrap{padding-inline:10px;gap:4px}
   .site-nav{gap:7px}
 }
 @media(max-width:760px),(pointer:coarse){
-  .pb-btn,.pb-close{width:44px;height:44px}
-  .pb-close{margin:0;font-size:24px}
+  .pb-btn{width:44px;height:44px}
   /* A thumb-sized touch target around the thin progress line. */
   #pb-seek{margin:0;height:44px;background-size:100% 4px;background-position:center;background-repeat:no-repeat}
   #pb-seek::-webkit-slider-thumb{width:16px;height:16px}

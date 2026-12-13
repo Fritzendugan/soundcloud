@@ -1,4 +1,3 @@
-
 (() => {
   const $ = (s, r=document) => r.querySelector(s);
   const $$ = (s, r=document) => [...r.querySelectorAll(s)];
@@ -10,10 +9,14 @@
 
   const ROOT = document.body.dataset.root || '';
   const url = p => (p ? ROOT + p : p);
+  const canvas = $('#wave');
+  const PAGE_TRACK = parseInt(document.body.dataset.pageTrack || '0', 10);
+  const DEFAULT_TRACK = 687458977; // FL THURSDAYS 26 sep 2019 COLLAB
 
   let current = null;
   let queue = [];
   let qindex = 0;
+  let pendingAutoplay = false;
 
   const iconPlay = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   const iconPause = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
@@ -24,16 +27,32 @@
     return `${m}:${String(sec).padStart(2, '0')}`;
   }
 
+  function updateBar(track) {
+    $('#pb-art').src = url(track.art) || '';
+    $('#pb-title').textContent = track.title;
+    $('#pb-artist').textContent = track.artist;
+    $('#pb-title').href = url(track.href);
+  }
+
+  function play() {
+    if (!audio.src) return;
+    const p = audio.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        pendingAutoplay = true;
+        const kick = () => { pendingAutoplay = false; audio.play().catch(() => {}); };
+        document.addEventListener('pointerdown', kick, {once: true, capture: true});
+        document.addEventListener('keydown', kick, {once: true, capture: true});
+      });
+    }
+  }
+
   function load(track, autoplay=true, at=0) {
     if (!track || !track.src) return;
     current = track;
     audio.src = url(track.src);
     audio.currentTime = at || 0;
-    bar.classList.add('show');
-    $('#pb-art').src = url(track.art);
-    $('#pb-title').textContent = track.title;
-    $('#pb-artist').textContent = track.artist;
-    $('#pb-title').href = url(track.href);
+    updateBar(track);
     document.title = `${track.title} — ${track.artist}`;
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -43,52 +62,59 @@
     }
     $$('.track-row').forEach(r => r.classList.toggle('playing', r.dataset.id === String(track.id)));
     if (canvas) drawWave(canvas, track.wave, 0);
-    if (autoplay) audio.play().catch(() => {});
     updateToggle();
+    updateSeek();
+    if (autoplay) play();
   }
 
   function updateToggle() {
+    const icon = audio.paused ? iconPlay : iconPause;
     const btn = $('#pb-toggle');
-    if (btn) btn.innerHTML = audio.paused ? iconPlay : iconPause;
+    if (btn) btn.innerHTML = icon;
     const big = $('#big-play');
-    if (big) big.innerHTML = audio.paused ? iconPlay : iconPause;
+    if (big) big.innerHTML = icon;
+  }
+
+  function startFallback() {
+    const t = TRACKS[DEFAULT_TRACK] || Object.values(TRACKS).find(x => x.src);
+    if (t) load(t, true);
   }
 
   function toggle() {
-    if (!current) {
-      const first = Object.values(TRACKS).find(t => t.src);
-      if (first) load(first);
-      return;
-    }
-    if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+    if (!current) { startFallback(); return; }
+    if (audio.paused) play(); else audio.pause();
   }
 
-  function seekTo(sec) {
+  function seekTo(sec, playIt=true) {
     if (!current) return;
-    audio.currentTime = Math.max(0, Math.min(sec, audio.duration || sec));
+    const d = audio.duration || current.duration || 0;
+    const target = Math.max(0, Math.min(sec, d || sec));
+    audio.currentTime = target;
+    if (playIt && audio.paused) play();
+    updateSeek();
   }
 
   function updateSeek() {
-    const pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+    const d = audio.duration || (current ? current.duration : 0);
+    const pct = d ? (audio.currentTime / d) * 100 : 0;
     const seek = $('#pb-seek');
     if (seek) { seek.value = pct * 10; seek.style.setProperty('--fill', pct + '%'); }
     const time = $('#pb-time');
-    if (time) time.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration || (current ? current.duration : 0))}`;
+    if (time) time.textContent = `${fmt(audio.currentTime)} / ${fmt(d)}`;
     const big = $('#big-time');
-    if (big) big.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration || (current ? current.duration : 0))}`;
-    const canv = $('#wave');
-    if (canv && current) drawWave(canv, current.wave, audio.duration ? audio.currentTime / audio.duration : 0);
+    if (big) big.textContent = `${fmt(audio.currentTime)} / ${fmt(d)}`;
+    if (canvas && current) drawWave(canvas, current.wave, d ? audio.currentTime / d : 0);
     if (current) sessionStorage.setItem('scp', JSON.stringify({id: current.id, t: audio.currentTime, p: !audio.paused}));
   }
 
-  function drawWave(canvas, samples, progress) {
+  function drawWave(cnv, samples, progress) {
     if (!samples || !samples.length) return;
     const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const w = cnv.clientWidth, h = cnv.clientHeight;
+    if (cnv.width !== Math.round(w * dpr) || cnv.height !== Math.round(h * dpr)) {
+      cnv.width = Math.round(w * dpr); cnv.height = Math.round(h * dpr);
     }
-    const ctx = canvas.getContext('2d');
+    const ctx = cnv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const n = samples.length, bw = w / n;
@@ -149,6 +175,8 @@
   if (pbToggle) pbToggle.addEventListener('click', toggle);
   const bigPlay = $('#big-play');
   if (bigPlay) bigPlay.addEventListener('click', toggle);
+  const artBtn = $('#pb-art-btn');
+  if (artBtn) artBtn.addEventListener('click', toggle);
   const seek = $('#pb-seek');
   if (seek) seek.addEventListener('input', () => {
     if (!audio.duration) return;
@@ -163,8 +191,6 @@
       localStorage.setItem('scv', vol.value);
     });
   }
-  const close = $('#pb-close');
-  if (close) close.addEventListener('click', () => { audio.pause(); bar.classList.remove('show'); });
 
   $$('[data-play]').forEach(btn => {
     btn.addEventListener('click', e => {
@@ -177,12 +203,55 @@
   $$('[data-queue-all]').forEach(btn => {
     btn.addEventListener('click', () => playQueue(JSON.parse(btn.dataset.queueAll).map(x => TRACKS[x]).filter(Boolean)));
   });
-  $$('[data-seek]').forEach(el => {
-    el.addEventListener('click', e => { e.preventDefault(); seekTo(parseFloat(el.dataset.seek)); });
+
+  // Comments on the timeline: hover a dot or a comment to see the text there,
+  // click either one to seek and play.
+  const tip = $('#wave-tip');
+  function commentRow(cid) { return document.getElementById('c' + cid); }
+  function showTip(cid) {
+    if (!tip) return;
+    const row = commentRow(cid);
+    const marker = document.querySelector(`.marker[data-cid="${cid}"]`);
+    if (!row || !marker) return;
+    const author = row.querySelector('.c-author b')?.textContent?.trim() || '';
+    const body = row.querySelector('.c-body')?.textContent?.trim() || '';
+    const label = row.dataset.tsLabel || '';
+    tip.replaceChildren();
+    const head = document.createElement('div'); head.className = 't';
+    head.textContent = author + (label ? ' · ' + label : '');
+    const text = document.createElement('div'); text.className = 'b';
+    text.textContent = body.length > 220 ? body.slice(0, 219) + '…' : body;
+    tip.append(head, text);
+    tip.style.left = marker.style.left;
+    tip.style.display = 'block';
+    marker.classList.add('hot');
+    row.classList.add('hot');
+  }
+  function hideTip() {
+    if (tip) tip.style.display = 'none';
+    $$('.marker.hot').forEach(m => m.classList.remove('hot'));
+    $$('.comment.hot').forEach(c => c.classList.remove('hot'));
+  }
+  $$('.marker').forEach(m => {
+    m.addEventListener('mouseenter', () => showTip(m.dataset.cid));
+    m.addEventListener('mouseleave', hideTip);
+    m.addEventListener('click', e => {
+      e.stopPropagation();
+      seekTo(parseFloat(m.dataset.seek));
+    });
+  });
+  $$('.comment[data-seek]').forEach(c => {
+    c.addEventListener('mouseenter', () => showTip(c.dataset.cid));
+    c.addEventListener('mouseleave', hideTip);
+    c.addEventListener('click', e => {
+      if (e.target.closest('a')) return;
+      const sel = window.getSelection();
+      if (sel && sel.toString().length) return;
+      seekTo(parseFloat(c.dataset.seek));
+    });
   });
 
   // Track-page waveform interaction
-  const canvas = $('#wave');
   if (canvas) {
     let dragging = false;
     const seekFromEvent = e => {
@@ -190,6 +259,7 @@
       const rect = canvas.getBoundingClientRect();
       const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
       audio.currentTime = (x / rect.width) * audio.duration;
+      if (audio.paused) play();
     };
     canvas.addEventListener('pointerdown', e => { dragging = true; canvas.setPointerCapture(e.pointerId); seekFromEvent(e); });
     canvas.addEventListener('pointermove', e => { if (dragging) seekFromEvent(e); });
@@ -197,7 +267,6 @@
     window.addEventListener('resize', () => {
       if (current) drawWave(canvas, current.wave, audio.duration ? audio.currentTime / audio.duration : 0);
     });
-    if (current) drawWave(canvas, current.wave, 0);
   }
 
   // Space toggles when not typing.
@@ -208,39 +277,32 @@
   });
 
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', () => audio.play());
+    navigator.mediaSession.setActionHandler('play', () => play());
     navigator.mediaSession.setActionHandler('pause', () => audio.pause());
     navigator.mediaSession.setActionHandler('seekbackward', () => seekTo(audio.currentTime - 10));
     navigator.mediaSession.setActionHandler('seekforward', () => seekTo(audio.currentTime + 10));
   }
 
-  // Restore position after page navigation (paused, so no autoplay surprise).
-  try {
-    const saved = JSON.parse(sessionStorage.getItem('scp') || 'null');
-    if (saved && TRACKS[saved.id]) {
-      const t = TRACKS[saved.id];
-      current = t;
-      audio.src = url(t.src);
-      audio.currentTime = saved.t || 0;
-      bar.classList.add('show');
-      $('#pb-art').src = url(t.art);
-      $('#pb-title').textContent = t.title;
-      $('#pb-artist').textContent = t.artist;
-      $('#pb-title').href = url(t.href);
-      setTimeout(() => { if (canvas) drawWave(canvas, t.wave, 0); }, 50);
+  // Restore the last track/position across navigation; otherwise start the
+  // page's own track on a track page, and the named default everywhere else.
+  let restored = null;
+  try { restored = JSON.parse(sessionStorage.getItem('scp') || 'null'); } catch (e) {}
+  const own = PAGE_TRACK ? TRACKS[PAGE_TRACK] : null;
+  if (own) {
+    // A track page always shows its own track; keep the position only if the
+    // last thing playing was this same track.
+    if (restored && restored.id === own.id) {
+      load(own, false, restored.t || 0);
+      if (restored.p) play();
+    } else {
+      load(own, true);
     }
-  } catch (e) {}
-
-  // On a track page, load the track's waveform immediately, before playback.
-  if (!current && canvas) {
-    const first = Object.values(TRACKS)[0];
-    if (first && first.src) {
-      current = first;
-      audio.src = url(first.src);
-      $('#pb-title').textContent = first.title;
-      $('#pb-artist').textContent = first.artist;
-      $('#pb-title').href = url(first.href);
-      drawWave(canvas, first.wave, 0);
-    }
+  } else if (restored && TRACKS[restored.id] && TRACKS[restored.id].src) {
+    const t = TRACKS[restored.id];
+    load(t, false, restored.t || 0);
+    if (restored.p) play();
+  } else {
+    const t = TRACKS[DEFAULT_TRACK] || Object.values(TRACKS).find(x => x.src);
+    if (t) load(t, true);
   }
 })();
